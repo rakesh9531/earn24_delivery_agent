@@ -354,13 +354,15 @@ export class Dashboard implements OnInit, OnDestroy {
         // Map the API data to include local UI state flags
         this.tasks = (res.data || []).map((order: any) => {
           const isPaid = (order.is_paid === 1 || order.payment_status === 'PAID' || order.payment_status === 'COMPLETED');
+          const isOtpVerified = Boolean(order.delivery_otp_verified === 1 || order.delivery_otp_verified === true);
+          const isOtpRequested = isOtpVerified || Boolean(order.delivery_otp_sent === 1 || order.delivery_otp_sent === true);
           return {
             ...order,
             is_paid: isPaid ? 1 : 0,
             inputOtp: '',
             finalMode: isPaid ? 'ONLINE' : (order.payment_method === 'COD' ? 'COD' : 'ONLINE'), 
-            isOtpRequested: false, 
-            isOtpVerified: false   
+            isOtpRequested, 
+            isOtpVerified   
           };
         });
         this.isLoading = false;
@@ -380,14 +382,16 @@ export class Dashboard implements OnInit, OnDestroy {
         this.tasks = fetchedOrders.map((newOrder: any) => {
           const existing = this.tasks.find(t => t.id === newOrder.id);
           const isPaid = (newOrder.is_paid === 1 || newOrder.payment_status === 'PAID' || newOrder.payment_status === 'COMPLETED' || (existing && existing.is_paid === 1));
+          const isOtpVerified = Boolean(newOrder.delivery_otp_verified === 1 || newOrder.delivery_otp_verified === true) || Boolean(existing && existing.isOtpVerified);
+          const isOtpRequested = isOtpVerified || Boolean(newOrder.delivery_otp_sent === 1 || newOrder.delivery_otp_sent === true) || Boolean(existing && existing.isOtpRequested);
           return {
             ...newOrder,
             is_paid: isPaid ? 1 : 0,
             payment_status: isPaid ? 'PAID' : newOrder.payment_status,
             inputOtp: existing ? existing.inputOtp : '',
             finalMode: existing ? existing.finalMode : (isPaid ? 'ONLINE' : 'COD'),
-            isOtpRequested: existing ? existing.isOtpRequested : false,
-            isOtpVerified: existing ? existing.isOtpVerified : false
+            isOtpRequested,
+            isOtpVerified
           };
         });
       },
@@ -491,28 +495,43 @@ export class Dashboard implements OnInit, OnDestroy {
 
   // PHASE 2: Reached and sending OTP
   sendOTP(order: any) {
+    if (order.isSendingOtp) return;
+    order.isSendingOtp = true;
     this.deliveryService.sendOTP(order.id).subscribe({
       next: (res) => {
+        order.isSendingOtp = false;
         order.isOtpRequested = true;
+        order.isOtpVerified = false;
         Swal.fire('OTP Sent', 'The 6-digit code was sent to the customer.', 'info');
       },
-      error: (err) => this.handleCancellationError(err)
+      error: (err) => {
+        order.isSendingOtp = false;
+        this.handleCancellationError(err);
+      }
     });
   }
 
   // PHASE 3: OTP Verification
   onVerifyOtp(order: any) {
+    if (order.isVerifyingOtp) return;
     if (!order.inputOtp || order.inputOtp.length !== 6) {
       Swal.fire('Required', 'Please enter a valid 6-digit OTP.', 'warning');
       return;
     }
 
+    order.isVerifyingOtp = true;
     this.deliveryService.verifyOTP(order.id, order.inputOtp).subscribe({
       next: (res) => {
+        order.isVerifyingOtp = false;
         order.isOtpVerified = true;
+        order.isOtpRequested = true;
+        order.delivery_otp_verified = 1;
         Swal.fire({ icon: 'success', title: 'Verified', text: 'OTP correct. Proceed to payment.', timer: 1500, showConfirmButton: false });
       },
-      error: (err) => this.handleCancellationError(err)
+      error: (err) => {
+        order.isVerifyingOtp = false;
+        this.handleCancellationError(err);
+      }
     });
   }
 
