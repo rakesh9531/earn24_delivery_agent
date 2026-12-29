@@ -26,6 +26,14 @@ export class DeliveryService {
     return this.http.post(`${this.apiUrl}/delivery-app/login`, credentials);
   }
 
+  requestPasswordResetLink(payload: { email: string; mobileNumber: string; panelUrl: string }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/delivery-app/forgot-password/request-link`, payload);
+  }
+
+  resetPasswordWithLink(payload: { token: string; newPassword: string; confirmPassword: string }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/delivery-app/forgot-password/reset`, payload);
+  }
+
   // 2. Get Assigned Orders
   getMyTasks(): Observable<any> {
     return this.http.get(`${this.apiUrl}/delivery-app/my-orders`, this.getHeaders());
@@ -82,10 +90,10 @@ export class DeliveryService {
     );
   }
 
-  sendOTP(orderId: number) {
+  sendOTP(orderId: number, isResend: boolean = false) {
     return this.http.post<any>(
       `${this.apiUrl}/delivery-app/send-otp`,
-      { orderId },
+      { orderId, isResend },
       this.getHeaders(),
     );
   }
