@@ -391,7 +391,8 @@ export class Dashboard implements OnInit, OnDestroy {
             inputOtp: existing ? existing.inputOtp : '',
             finalMode: existing ? existing.finalMode : (isPaid ? 'ONLINE' : 'COD'),
             isOtpRequested,
-            isOtpVerified
+            isOtpVerified,
+            otpCooldown: existing ? (existing.otpCooldown || 0) : 0
           };
         });
       },
@@ -493,16 +494,31 @@ export class Dashboard implements OnInit, OnDestroy {
     });
   }
 
-  // PHASE 2: Reached and sending OTP
-  sendOTP(order: any) {
-    if (order.isSendingOtp) return;
+  // PHASE 2: Reached and sending / resending OTP
+  sendOTP(order: any, isResend: boolean = false) {
+    if (order.isSendingOtp || (isResend && order.otpCooldown > 0)) return;
     order.isSendingOtp = true;
-    this.deliveryService.sendOTP(order.id).subscribe({
+    this.deliveryService.sendOTP(order.id, isResend).subscribe({
       next: (res) => {
         order.isSendingOtp = false;
         order.isOtpRequested = true;
         order.isOtpVerified = false;
-        Swal.fire('OTP Sent', 'The 6-digit code was sent to the customer.', 'info');
+        if (isResend) {
+          order.inputOtp = '';
+        }
+        order.otpCooldown = 30;
+        const timerId = setInterval(() => {
+          if (order.otpCooldown > 0) {
+            order.otpCooldown -= 1;
+          } else {
+            clearInterval(timerId);
+          }
+        }, 1000);
+        Swal.fire(
+          isResend ? 'OTP Resent' : 'OTP Sent',
+          res?.message || 'The 6-digit code was sent to the customer.',
+          'info'
+        );
       },
       error: (err) => {
         order.isSendingOtp = false;

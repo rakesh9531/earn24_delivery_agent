@@ -17,12 +17,61 @@ export class LoginComponent {
     phoneNumber: '',
     password: ''
   };
+  forgotData = {
+    email: '',
+    mobileNumber: ''
+  };
   isLoading = false;
+  isForgotMode = false;
+  isForgotLoading = false;
 
   constructor(
     private deliveryService: DeliveryService,
     private router: Router
   ) {}
+
+  openForgotView() {
+    this.isForgotMode = true;
+    this.forgotData.mobileNumber = this.loginData.phoneNumber || '';
+  }
+
+  closeForgotView() {
+    this.isForgotMode = false;
+  }
+
+  onRequestVerification() {
+    const email = (this.forgotData.email || '').trim();
+    const mobile = (this.forgotData.mobileNumber || '').replace(/\D/g, '');
+    if (!email || !/^[0-9]{10}$/.test(mobile)) {
+      Swal.fire('Required', 'Please enter a valid registered Email and 10-digit Mobile Number.', 'warning');
+      return;
+    }
+
+    this.isForgotLoading = true;
+    this.deliveryService.requestPasswordResetLink({
+      email,
+      mobileNumber: mobile,
+      panelUrl: window.location.origin
+    }).subscribe({
+      next: (res) => {
+        this.isForgotLoading = false;
+        if (res.status) {
+          Swal.fire(
+            'Verification Link Sent',
+            res.message || 'Verification link has been sent to your registered email. Click the link to set a new password.',
+            'success'
+          );
+          this.isForgotMode = false;
+        } else {
+          Swal.fire('Failed', res.message || 'Could not send verification request.', 'error');
+        }
+      },
+      error: (err) => {
+        this.isForgotLoading = false;
+        Swal.fire('Error', err.error?.message || 'Account verification failed.', 'error');
+      }
+    });
+  }
 
   onLogin() {
     if (!this.loginData.phoneNumber || !this.loginData.password) {

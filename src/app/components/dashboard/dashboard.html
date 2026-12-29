@@ -251,6 +251,21 @@
                     <i class="bi bi-check2-circle fs-5"></i> {{ order.isVerifyingOtp ? 'VERIFYING...' : 'VERIFY OTP' }}
                 </button>
             </div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+                <span style="font-size: 12px; color: #64748b;">Customer didn't receive the OTP?</span>
+                <button
+                    type="button"
+                    (click)="sendOTP(order, true)"
+                    [disabled]="order.isSendingOtp || (order.otpCooldown && order.otpCooldown > 0)"
+                    style="background: none; border: none; color: #059669; font-weight: 700; font-size: 13px; cursor: pointer; padding: 4px 6px;"
+                    [style.opacity]="(order.isSendingOtp || (order.otpCooldown && order.otpCooldown > 0)) ? '0.6' : '1'"
+                >
+                    <i class="bi bi-arrow-clockwise"></i>
+                    {{ order.isSendingOtp
+                        ? 'Sending...'
+                        : (order.otpCooldown && order.otpCooldown > 0 ? 'Resend OTP (' + order.otpCooldown + 's)' : 'Resend OTP') }}
+                </button>
+            </div>
         </div>
 
         <!-- STEP 4: FINAL PAYMENT & SUCCESS (Visible after OTP verified) -->
